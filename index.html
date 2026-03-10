@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>PUNT</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@700&family=Black+Han+Sans&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--red:#D42B2B;--dark-red:#8B0000;--white:#F5F0E8;--off-white:#E8E0D0;--black:#0A0A0A}
+html,body{width:100%;height:100%;background:var(--black);overflow:hidden;font-family:'Bebas Neue',cursive;touch-action:none;user-select:none}
+canvas{display:block;position:absolute;top:0;left:0}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.scanlines{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,.22) 3px,rgba(0,0,0,.22) 4px);pointer-events:none;z-index:1}
+#title-screen{background:var(--black);z-index:10}
+.title-field-bg{position:absolute;bottom:0;left:0;right:0;height:42%;background:linear-gradient(180deg,#2D5A1B 0%,#1a3a0e 100%);clip-path:polygon(0 28%,100% 0%,100% 100%,0% 100%)}
+.game-name{font-family:'Black Han Sans',sans-serif;font-size:clamp(88px,19vw,150px);color:var(--white);letter-spacing:8px;line-height:.9;text-shadow:5px 5px 0 var(--dark-red),-2px -2px 0 var(--red),0 0 60px rgba(212,43,43,.5);animation:titlePulse 2s ease-in-out infinite;position:relative;z-index:2}
+@keyframes titlePulse{0%,100%{text-shadow:5px 5px 0 var(--dark-red),-2px -2px 0 var(--red),0 0 60px rgba(212,43,43,.5)}50%{text-shadow:5px 5px 0 var(--dark-red),-2px -2px 0 var(--red),0 0 110px rgba(212,43,43,.85)}}
+.subtitle{font-size:clamp(13px,3.2vw,21px);color:var(--red);letter-spacing:6px;position:relative;z-index:2;margin-top:-4px}
+.hs-display{font-size:clamp(13px,2.8vw,19px);color:var(--off-white);letter-spacing:3px;position:relative;z-index:2;margin-top:10px;opacity:.8}
+.hs-display span{color:#FFD700}
+.tap-to-play{font-size:clamp(15px,3.8vw,25px);color:var(--red);letter-spacing:5px;position:relative;z-index:2;margin-top:14px;animation:blink 1.2s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.icon-bar{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:18px;z-index:20;pointer-events:all}
+.icon-btn{width:52px;height:52px;border-radius:13px;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background .15s,transform .1s;color:var(--white);text-decoration:none;font-family:'Inter',sans-serif;font-weight:700;font-size:17px;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.icon-btn:hover,.icon-btn:active{background:rgba(212,43,43,.3);border-color:var(--red);transform:scale(.95)}
+.icon-btn svg{width:23px;height:23px;fill:currentColor}
+#win-screen{background:var(--black);z-index:15}
+.win-title{font-family:'Black Han Sans',sans-serif;font-size:clamp(44px,11vw,86px);color:var(--white);letter-spacing:6px;text-shadow:4px 4px 0 var(--dark-red);z-index:2;margin-bottom:4px}
+.win-distance{font-size:clamp(30px,7.5vw,58px);color:var(--red);letter-spacing:3px;z-index:2;margin-bottom:2px}
+.win-hs{font-size:clamp(12px,2.8vw,17px);color:#FFD700;letter-spacing:3px;z-index:2;margin-bottom:14px}
+.win-chars{position:relative;z-index:2;display:flex;gap:28px;align-items:flex-end;margin-bottom:18px}
+.win-play-again{z-index:2;font-size:clamp(14px,3.3vw,21px);color:var(--white);letter-spacing:4px;background:var(--red);padding:13px 34px;border:none;cursor:pointer;font-family:'Bebas Neue',cursive;pointer-events:all;transition:transform .1s;-webkit-tap-highlight-color:transparent}
+.win-play-again:active{transform:scale(.96)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="title-screen" class="screen">
+  <div class="scanlines"></div>
+  <div class="title-field-bg"></div>
+  <div class="game-name">PUNT</div>
+  <div class="subtitle">KICK FOR GLORY</div>
+  <div class="hs-display">BEST: <span id="titleHSVal">—</span></div>
+  <div class="tap-to-play">TAP TO PLAY</div>
+  <div class="icon-bar">
+    <a class="icon-btn" href="https://71dpi.github.io" target="_blank" rel="noopener" style="font-family:'Inter',sans-serif;font-weight:700;font-size:17px;">71</a>
+    <a class="icon-btn" href="https://71dpi.github.io/gaems/vol1/#punt" target="_blank" rel="noopener" title="Share">
+      <svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>
+    </a>
+    <a class="icon-btn" href="https://www.ko-fi.com/71dpi" target="_blank" rel="noopener" title="Buy me a coffee">
+      <svg viewBox="0 0 24 24"><path d="M2 21h18v-2H2v2zm2-3h14l1.25-7H2.75L4 18zm13.5-9H4.5v-1.5A1.5 1.5 0 016 6h8a1.5 1.5 0 011.5 1.5V9zm2.5 0v-1.5A3.5 3.5 0 0016 4H6a3.5 3.5 0 00-3.5 3.5V9H2v9h18V9h-.5z"/></svg>
+    </a>
+  </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="win-screen" class="screen hidden">
+  <div class="scanlines"></div>
+  <div class="win-title">GREAT KICK!</div>
+  <div class="win-distance" id="winDist">— YDS</div>
+  <div class="win-hs" id="winHS">BEST: — YDS</div>
+  <div class="win-chars">
+    <svg width="88" height="138" viewBox="0 0 88 138" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="44" cy="128" rx="18" ry="5" fill="rgba(0,0,0,.3)"/>
+      <ellipse cx="44" cy="29" rx="14" ry="15" fill="#F5D9B8"/>
+      <ellipse cx="44" cy="20" rx="16" ry="12" fill="#D42B2B"/>
+      <rect x="28" y="14" width="6" height="12" rx="2" fill="#FFD700"/>
+      <rect x="30" y="44" width="28" height="38" rx="5" fill="#D42B2B"/>
+      <text x="44" y="66" text-anchor="middle" font-family="Bebas Neue,sans-serif" font-size="12" fill="white">71</text>
+      <line x1="30" y1="50" x2="12" y2="35" stroke="#D42B2B" stroke-width="9" stroke-linecap="round"/>
+      <line x1="58" y1="50" x2="76" y2="35" stroke="#D42B2B" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="12" cy="33" r="7" fill="#F5D9B8"/>
+      <circle cx="76" cy="33" r="7" fill="#F5D9B8"/>
+      <rect x="30" y="82" width="12" height="30" rx="3" fill="white"/>
+      <rect x="46" y="82" width="12" height="30" rx="3" fill="white"/>
+      <rect x="29" y="109" width="14" height="14" rx="3" fill="#8B0000"/>
+      <rect x="45" y="109" width="14" height="14" rx="3" fill="#8B0000"/>
+    </svg>
+    <svg width="78" height="138" viewBox="0 0 78 138" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="39" cy="128" rx="16" ry="5" fill="rgba(0,0,0,.3)"/>
+      <ellipse cx="39" cy="27" rx="13" ry="14" fill="#F5D9B8"/>
+      <ellipse cx="39" cy="17" rx="14" ry="9" fill="#3B2314"/>
+      <ellipse cx="39" cy="12" rx="5" ry="6" fill="#D42B2B"/>
+      <polygon points="26,43 52,43 57,76 21,76" fill="#D42B2B"/>
+      <line x1="26" y1="57" x2="52" y2="57" stroke="white" stroke-width="4"/>
+      <polygon points="21,76 57,76 63,96 15,96" fill="#D42B2B"/>
+      <line x1="26" y1="49" x2="9" y2="32" stroke="#F5D9B8" stroke-width="8" stroke-linecap="round"/>
+      <line x1="52" y1="49" x2="69" y2="32" stroke="#F5D9B8" stroke-width="8" stroke-linecap="round"/>
+      <line x1="3" y1="26" x2="15" y2="38" stroke="#D42B2B" stroke-width="3"/>
+      <line x1="15" y1="26" x2="3" y2="38" stroke="#D42B2B" stroke-width="3"/>
+      <line x1="3" y1="32" x2="15" y2="32" stroke="#D42B2B" stroke-width="3"/>
+      <line x1="9" y1="26" x2="9" y2="38" stroke="white" stroke-width="2.5"/>
+      <line x1="4" y1="27" x2="14" y2="37" stroke="white" stroke-width="2"/>
+      <line x1="14" y1="27" x2="4" y2="37" stroke="white" stroke-width="2"/>
+      <line x1="63" y1="26" x2="75" y2="38" stroke="#D42B2B" stroke-width="3"/>
+      <line x1="75" y1="26" x2="63" y2="38" stroke="#D42B2B" stroke-width="3"/>
+      <line x1="63" y1="32" x2="75" y2="32" stroke="#D42B2B" stroke-width="3"/>
+      <line x1="69" y1="26" x2="69" y2="38" stroke="white" stroke-width="2.5"/>
+      <line x1="64" y1="27" x2="74" y2="37" stroke="white" stroke-width="2"/>
+      <line x1="74" y1="27" x2="64" y2="37" stroke="white" stroke-width="2"/>
+      <rect x="25" y="96" width="11" height="27" rx="3" fill="#F5D9B8"/>
+      <rect x="42" y="96" width="11" height="27" rx="3" fill="#F5D9B8"/>
+      <rect x="24" y="120" width="13" height="10" rx="4" fill="#8B0000"/>
+      <rect x="41" y="120" width="13" height="10" rx="4" fill="#8B0000"/>
+    </svg>
+  </div>
+  <button class="win-play-again" id="playAgainBtn">KICK AGAIN</button>
+  <div class="icon-bar">
+    <a class="icon-btn" href="https://71dpi.github.io" target="_blank" rel="noopener" style="font-family:'Inter',sans-serif;font-weight:700;font-size:17px;">71</a>
+    <a class="icon-btn" href="https://71dpi.github.io/gaems/vol1/#punt" target="_blank" rel="noopener" title="Share">
+      <svg viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>
+    </a>
+    <a class="icon-btn" href="https://www.ko-fi.com/71dpi" target="_blank" rel="noopener" title="Buy me a coffee">
+      <svg viewBox="0 0 24 24"><path d="M2 21h18v-2H2v2zm2-3h14l1.25-7H2.75L4 18zm13.5-9H4.5v-1.5A1.5 1.5 0 016 6h8a1.5 1.5 0 011.5 1.5V9zm2.5 0v-1.5A3.5 3.5 0 0016 4H6a3.5 3.5 0 00-3.5 3.5V9H2v9h18V9h-.5z"/></svg>
+    </a>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const titleScreen  = document.getElementById('title-screen');
+const winScreen    = document.getElementById('win-screen');
+const titleHSVal   = document.getElementById('titleHSVal');
+const winDistEl    = document.getElementById('winDist');
+const winHSEl      = document.getElementById('winHS');
+const playAgainBtn = document.getElementById('playAgainBtn');
+
+let W, H;
+let highScore = parseInt(localStorage.getItem('punt_hs') || '0');
+let state = 'title';
+
+// Meters
+let angleSweep = 0, angleSweepDir = 1;
+let powerSweep = 0, powerSweepDir = 1;
+let frozenAngle = 0, frozenPower = 0;
+let meterFade = 0;
+
+// Ball
+let bx, by, bvx, bvy;
+const GRAVITY    = 0.42;
+const BOUNCE_Y   = 0.44;
+const BOUNCE_X   = 0.80;
+const STOP_THRESH = 1.0;
+let bounceCount  = 0;
+let spin         = 0;
+let trail        = [];
+let dustParticles = [];
+let kickDistance = 0;
+let settleTimer  = 0;
+let bannerAlpha  = 0;
+
+const MAX_DIST       = 75;    // yards, perfect kick
+const LAUNCH_X_FRAC  = 0.08;  // kicker x position
+const FIELD_END_FRAC = 0.94;  // right edge (goal post)
+const GROUND_Y_FRAC  = 0.72;  // ground line
+
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+window.addEventListener('resize', resize);
+resize();
+
+function refreshHS() { titleHSVal.textContent = highScore > 0 ? highScore + ' YDS' : '—'; }
+refreshHS();
+
+// ── FIELD (side view) ───────────────────────────────────────────────────
+function drawField() {
+  const ground = H * GROUND_Y_FRAC;
+
+  // Sky
+  const sky = ctx.createLinearGradient(0, 0, 0, ground);
+  sky.addColorStop(0, '#05050f');
+  sky.addColorStop(1, '#120808');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, ground);
+
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  [[.07,.07],[.19,.14],[.37,.05],[.52,.1],[.68,.06],[.86,.15],[.13,.22],[.6,.19],[.82,.09],[.31,.17],[.44,.24],[.76,.12]].forEach(([sx,sy]) => {
+    ctx.beginPath(); ctx.arc(sx*W, sy*ground, 1.1, 0, Math.PI*2); ctx.fill();
+  });
+
+  // Stadium lights
+  drawLight(W*0.06, ground*0.36);
+  drawLight(W*0.94, ground*0.36);
+
+  // Turf
+  const turf = ctx.createLinearGradient(0, ground, 0, H);
+  turf.addColorStop(0, '#2D5A1B'); turf.addColorStop(1, '#1a380e');
+  ctx.fillStyle = turf; ctx.fillRect(0, ground, W, H - ground);
+
+  // Checkerboard stripes
+  const sw = W / 10;
+  for (let i = 0; i < 10; i++) {
+    if (i % 2 === 1) {
+      ctx.fillStyle = 'rgba(0,0,0,0.13)';
+      ctx.fillRect(i*sw, ground, sw, H-ground);
+    }
+  }
+
+  // Yard lines + numbers
+  const fieldW = (FIELD_END_FRAC - LAUNCH_X_FRAC) * W;
+  for (let yd = 20; yd <= 100; yd += 10) {
+    const x = LAUNCH_X_FRAC*W + ((yd-20)/80)*fieldW;
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, ground); ctx.lineTo(x, H); ctx.stroke();
+    if (yd > 20 && yd < 100) {
+      const label = yd <= 50 ? yd : 100-yd;
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.font = `${Math.max(9, W*0.018)}px "Bebas Neue",cursive`;
+      ctx.textAlign = 'center'; ctx.fillText(label, x, ground+18);
+    }
+  }
+
+  // Ground line
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, ground); ctx.lineTo(W, ground); ctx.stroke();
+
+  // "20" at start
+  ctx.fillStyle = 'rgba(255,255,255,.3)';
+  ctx.font = `${Math.max(9, W*0.018)}px "Bebas Neue",cursive`;
+  ctx.textAlign = 'center'; ctx.fillText('20', LAUNCH_X_FRAC*W, ground+18);
+
+  // Goal post
+  const gx = FIELD_END_FRAC * W;
+  const armH = ground - H*0.32;
+  ctx.strokeStyle = '#FFD700'; ctx.lineCap = 'round';
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(gx, ground); ctx.lineTo(gx, ground-H*0.38); ctx.stroke();
+  ctx.lineWidth = 3;
+  const aw = W*0.045;
+  ctx.beginPath(); ctx.moveTo(gx-aw, armH); ctx.lineTo(gx+aw, armH); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(gx-aw, armH); ctx.lineTo(gx-aw, armH-H*0.1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(gx+aw, armH); ctx.lineTo(gx+aw, armH-H*0.1); ctx.stroke();
+}
+
+function drawLight(lx, ly) {
+  const ground = H * GROUND_Y_FRAC;
+  ctx.strokeStyle = '#888'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(lx, ground); ctx.lineTo(lx, ly+18); ctx.stroke();
+  ctx.fillStyle = '#bbb'; ctx.fillRect(lx-22, ly, 44, 9);
+  const grd = ctx.createRadialGradient(lx, ly+9, 0, lx, ly+9, 85);
+  grd.addColorStop(0, 'rgba(255,245,210,0.18)'); grd.addColorStop(1, 'rgba(255,245,210,0)');
+  ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(lx, ly+9, 85, 0, Math.PI*2); ctx.fill();
+}
+
+// ── KICKER ──────────────────────────────────────────────────────────────
+function drawKicker(x, y, sz) {
+  ctx.save(); ctx.translate(x, y);
+  const s = sz;
+  ctx.fillStyle = 'rgba(0,0,0,.2)';
+  ctx.beginPath(); ctx.ellipse(0, s*.88, s*.3, s*.07, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'white'; ctx.lineWidth = s*.12; ctx.lineCap = 'round';
+  // stand leg
+  ctx.beginPath(); ctx.moveTo(-s*.07, s*.5); ctx.lineTo(-s*.1, s*.88); ctx.stroke();
+  // kick leg
+  ctx.beginPath(); ctx.moveTo(-s*.07, s*.5); ctx.quadraticCurveTo(s*.12, s*.32, s*.4, s*.07); ctx.stroke();
+  // torso
+  ctx.fillStyle = '#D42B2B';
+  ctx.beginPath(); ctx.roundRect(-s*.2, s*.04, s*.42, s*.46, s*.07); ctx.fill();
+  ctx.fillStyle = 'white'; ctx.font = `bold ${s*.18}px "Bebas Neue",cursive`;
+  ctx.textAlign = 'center'; ctx.fillText('71', s*.04, s*.3);
+  // arms
+  ctx.strokeStyle = '#D42B2B'; ctx.lineWidth = s*.11;
+  ctx.beginPath(); ctx.moveTo(-s*.2, s*.16); ctx.lineTo(-s*.4, s*.35); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(s*.22, s*.16); ctx.lineTo(s*.1, -s*.05); ctx.stroke();
+  // head
+  ctx.fillStyle = '#F5D9B8'; ctx.beginPath(); ctx.arc(0, -s*.1, s*.17, 0, Math.PI*2); ctx.fill();
+  // helmet
+  ctx.fillStyle = '#D42B2B'; ctx.beginPath(); ctx.arc(0, -s*.13, s*.19, Math.PI, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#FFD700'; ctx.lineWidth = s*.035;
+  ctx.beginPath(); ctx.moveTo(-s*.11, -s*.07); ctx.lineTo(-s*.11, s*.03); ctx.stroke();
+  ctx.restore();
+}
+
+// ── BALL ─────────────────────────────────────────────────────────────────
+function drawBall(px, py, rot) {
+  const r = Math.max(8, W*0.019);
+  const ground = H*GROUND_Y_FRAC;
+  ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
+  // ground shadow
+  const sd = Math.max(0.05, 1 - Math.abs(ground - py)/(H*0.45));
+  ctx.save(); ctx.translate(0, ground-py+5); ctx.scale(1,.22);
+  ctx.beginPath(); ctx.arc(0, 0, r*sd*1.4, 0, Math.PI*2);
+  ctx.fillStyle = `rgba(0,0,0,${sd*0.38})`; ctx.fill(); ctx.restore();
+  // body
+  ctx.fillStyle = '#8B4513';
+  ctx.beginPath(); ctx.ellipse(0, 0, r, r*0.62, 0, 0, Math.PI*2); ctx.fill();
+  // laces
+  ctx.strokeStyle = 'white'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-r,0); ctx.lineTo(r,0); ctx.stroke();
+  for (let i=-1; i<=1; i++) {
+    ctx.beginPath(); ctx.moveTo(i*r*.28,-r*.42); ctx.lineTo(i*r*.28,r*.42); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ── DUST ─────────────────────────────────────────────────────────────────
+function spawnDust(px) {
+  const ground = H*GROUND_Y_FRAC;
+  for (let i=0; i<12; i++) {
+    dustParticles.push({x:px, y:ground,
+      vx:(Math.random()-.5)*4, vy:-(Math.random()*3+0.5),
+      life:1, size:Math.random()*5+3});
+  }
+}
+function updateDust(dt) {
+  for (let i=dustParticles.length-1; i>=0; i--) {
+    const d=dustParticles[i];
+    d.x+=d.vx*dt; d.y+=d.vy*dt; d.vy+=0.1*dt; d.life-=0.028*dt;
+    if (d.life<=0) dustParticles.splice(i,1);
+  }
+}
+function drawDust() {
+  dustParticles.forEach(d => {
+    ctx.save(); ctx.globalAlpha = d.life*0.55; ctx.fillStyle='#c8a96e';
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.size*d.life, 0, Math.PI*2); ctx.fill(); ctx.restore();
+  });
+}
+
+// ── METERS ───────────────────────────────────────────────────────────────
+function drawAngleMeter(pct, alpha) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  const cx=W*.5, cy=H*.86, r=Math.min(W,H)*.17;
+  ctx.strokeStyle='rgba(255,255,255,0.1)'; ctx.lineWidth=14; ctx.lineCap='round';
+  ctx.beginPath(); ctx.arc(cx,cy,r,Math.PI,Math.PI*2); ctx.stroke();
+  const grad=ctx.createLinearGradient(cx-r,0,cx+r,0);
+  grad.addColorStop(0,'#D42B2B'); grad.addColorStop(1,'#FFD700');
+  ctx.strokeStyle=grad; ctx.lineWidth=14;
+  ctx.beginPath(); ctx.arc(cx,cy,r,Math.PI,Math.PI+pct*Math.PI); ctx.stroke();
+  const na=Math.PI+pct*Math.PI;
+  ctx.strokeStyle='white'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(na)*(r+10),cy+Math.sin(na)*(r+10)); ctx.stroke();
+  ctx.fillStyle='white'; ctx.textAlign='center';
+  ctx.font=`${Math.max(12,W*.027)}px "Bebas Neue",cursive`;
+  ctx.fillText('ANGLE',cx,cy-r-12);
+  ctx.font=`${Math.max(20,W*.048)}px "Bebas Neue",cursive`;
+  ctx.fillText(Math.round(pct*90)+'°',cx,cy+28);
+  ctx.restore();
+}
+
+function drawPowerMeter(pct, alpha) {
+  ctx.save(); ctx.globalAlpha=alpha;
+  const mw=Math.min(W*.58,320), mh=30, mx=(W-mw)/2, my=H*.86;
+  ctx.fillStyle='rgba(255,255,255,0.08)';
+  ctx.beginPath(); ctx.roundRect(mx,my,mw,mh,mh/2); ctx.fill();
+  const grad=ctx.createLinearGradient(mx,0,mx+mw,0);
+  grad.addColorStop(0,'#2ecc71'); grad.addColorStop(.5,'#f39c12'); grad.addColorStop(1,'#D42B2B');
+  ctx.fillStyle=grad;
+  ctx.save(); ctx.beginPath(); ctx.roundRect(mx,my,mw*pct,mh,mh/2); ctx.fill(); ctx.restore();
+  ctx.strokeStyle='rgba(255,255,255,0.35)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.roundRect(mx,my,mw,mh,mh/2); ctx.stroke();
+  ctx.fillStyle='white'; ctx.textAlign='center';
+  ctx.font=`${Math.max(12,W*.027)}px "Bebas Neue",cursive`; ctx.fillText('POWER',W/2,my-10);
+  ctx.font=`${Math.max(20,W*.048)}px "Bebas Neue",cursive`; ctx.fillText(Math.round(pct*100)+'%',W/2,my+mh+28);
+  ctx.restore();
+}
+
+function drawPrompt(txt) {
+  const tw=Math.min(W*.7,360);
+  ctx.save();
+  ctx.fillStyle='rgba(0,0,0,.65)';
+  ctx.beginPath(); ctx.roundRect((W-tw)/2,H*.93-18,tw,42,8); ctx.fill();
+  ctx.fillStyle='#F5F0E8';
+  ctx.font=`${Math.max(15,W*.033)}px "Bebas Neue",cursive`; ctx.textAlign='center';
+  ctx.fillText(txt,W/2,H*.93+14);
+  ctx.restore();
+}
+
+// ── LAUNCH ───────────────────────────────────────────────────────────────
+function launchBall() {
+  const angRad = Math.max(0.18, Math.min(frozenAngle*Math.PI/2, Math.PI/2 - 0.05));
+  // Distance in yards
+  kickDistance = Math.round(MAX_DIST * frozenPower * Math.sin(2*angRad));
+  kickDistance = Math.max(4, kickDistance);
+
+  // Map kick distance to screen pixels horizontally
+  const fieldPx = (FIELD_END_FRAC - LAUNCH_X_FRAC) * W;
+  const targetDist = (kickDistance / MAX_DIST) * fieldPx;
+
+  bx = LAUNCH_X_FRAC * W;
+  by = H * GROUND_Y_FRAC;
+
+  // Physics so first arc lands at targetDist:
+  // R = 2*vx*vy/g  (where vy>0 means upward)
+  // and vy/vx = tan(angle)
+  // So vx = sqrt(R * g / (2*tan(angle)))
+  const tana = Math.tan(angRad);
+  let vx0 = Math.sqrt(targetDist * GRAVITY / (2 * tana));
+  let vy0 = vx0 * tana;
+  // Cap to avoid warp speed on shallow angles
+  const maxVx = W * 0.055;
+  if (vx0 > maxVx) { const sc = maxVx/vx0; vx0*=sc; vy0*=sc; }
+
+  bvx = vx0;
+  bvy = -vy0;  // upward
+  bounceCount = 0; spin = 0;
+  trail = []; dustParticles = [];
+  bannerAlpha = 0; settleTimer = 0;
+  state = 'flight';
+}
+
+// ── RESULT BANNER ─────────────────────────────────────────────────────────
+function drawBanner() {
+  if (bannerAlpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = bannerAlpha;
+  const bw=Math.min(W*.72,350), bh=74, bx2=(W-bw)/2, by2=H*.2;
+  ctx.fillStyle='#D42B2B'; ctx.shadowColor='rgba(212,43,43,0.7)'; ctx.shadowBlur=22;
+  ctx.beginPath(); ctx.roundRect(bx2,by2,bw,bh,10); ctx.fill(); ctx.shadowBlur=0;
+  ctx.fillStyle='white'; ctx.textAlign='center';
+  ctx.font=`${Math.max(11,W*.024)}px "Bebas Neue",cursive`; ctx.fillText('KICK DISTANCE',W/2,by2+22);
+  ctx.font=`bold ${Math.max(26,W*.065)}px "Bebas Neue",cursive`; ctx.fillText(kickDistance+' YDS',W/2,by2+63);
+  ctx.restore();
+}
+
+// ── MAIN LOOP ─────────────────────────────────────────────────────────────
+let last = 0;
+function loop(ts) {
+  const dt = Math.min((ts-last)/16.67, 3); last = ts;
+  ctx.clearRect(0,0,W,H);
+
+  if (state === 'title' || state === 'win') { requestAnimationFrame(loop); return; }
+
+  drawField();
+
+  const kx = LAUNCH_X_FRAC * W;
+  const ky = H * GROUND_Y_FRAC;
+  const ksz = Math.min(W,H) * 0.11;
+
+  if (state === 'angle') {
+    drawKicker(kx, ky, ksz);
+    angleSweep += angleSweepDir * 0.016 * dt;
+    if (angleSweep>=1){angleSweep=1;angleSweepDir=-1;}
+    if (angleSweep<=0){angleSweep=0;angleSweepDir=1;}
+    meterFade = Math.min(1, meterFade+0.07*dt);
+    drawAngleMeter(angleSweep, meterFade);
+    drawPrompt('TAP TO SET ANGLE');
+  }
+
+  if (state === 'power') {
+    drawKicker(kx, ky, ksz);
+    powerSweep += powerSweepDir * 0.021 * dt;
+    if (powerSweep>=1){powerSweep=1;powerSweepDir=-1;}
+    if (powerSweep<=0){powerSweep=0;powerSweepDir=1;}
+    meterFade = Math.min(1, meterFade+0.07*dt);
+    ctx.save(); ctx.fillStyle='rgba(255,255,255,0.28)';
+    ctx.font=`${Math.max(11,W*.022)}px "Bebas Neue",cursive`; ctx.textAlign='left';
+    ctx.fillText('ANGLE: '+Math.round(frozenAngle*90)+'°', 16, 28); ctx.restore();
+    drawPowerMeter(powerSweep, meterFade);
+    drawPrompt('TAP TO SET POWER');
+  }
+
+  if (state === 'flight' || state === 'settled') {
+    const ground = H * GROUND_Y_FRAC;
+
+    if (state === 'flight') {
+      bvy += GRAVITY * dt;
+      bx  += bvx * dt;
+      by  += bvy * dt;
+      // Spin: clockwise when moving right, proportional to speed
+      spin += bvx * 0.045 * dt;
+
+      trail.push({x:bx, y:by, age:0});
+      for (let i=trail.length-1;i>=0;i--){trail[i].age+=dt; if(trail[i].age>20)trail.splice(i,1);}
+
+      if (by >= ground) {
+        by = ground;
+        const landSpeed = Math.abs(bvy);
+        if (landSpeed > STOP_THRESH && bounceCount < 4) {
+          spawnDust(bx);
+          bvy = -landSpeed * BOUNCE_Y * Math.pow(0.82, bounceCount);
+          bvx *= BOUNCE_X;
+          bounceCount++;
+        } else {
+          // Rolling stop
+          bvy = 0;
+          bvx *= 0.78;
+          if (Math.abs(bvx) < 0.3) { bvx=0; state='settled'; }
+        }
+      }
+    } else {
+      // settled
+      settleTimer += dt;
+      bannerAlpha = Math.min(1, bannerAlpha + 0.035*dt);
+      if (settleTimer > 100) { showWin(); }
+    }
+
+    updateDust(dt);
+
+    // Trail
+    trail.forEach(p => {
+      const a = Math.max(0, (1-p.age/20)) * 0.38;
+      ctx.fillStyle = `rgba(139,69,19,${a})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, (1-p.age/20)*5, 0, Math.PI*2); ctx.fill();
+    });
+
+    drawDust();
+    drawKicker(kx, ky, ksz);
+    drawBall(bx, by, spin);
+
+    // Distance ruler after settle
+    if (state === 'settled') {
+      const lineY = ground + 14;
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(kx, lineY); ctx.lineTo(bx, lineY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(kx,lineY-7); ctx.lineTo(kx,lineY+7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx,lineY-7); ctx.lineTo(bx,lineY+7); ctx.stroke();
+    }
+
+    drawBanner();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// ── WIN ───────────────────────────────────────────────────────────────────
+function showWin() {
+  if (state === 'win') return;
+  state = 'win';
+  if (kickDistance > highScore) { highScore=kickDistance; localStorage.setItem('punt_hs',highScore); refreshHS(); }
+  winDistEl.textContent = kickDistance + ' YDS';
+  winHSEl.textContent   = 'BEST: '+highScore+' YDS'+(kickDistance>=highScore?' 🏆':'');
+  winScreen.classList.remove('hidden');
+}
+
+// ── INPUT ─────────────────────────────────────────────────────────────────
+function resetToAngle() {
+  angleSweep=0; angleSweepDir=1; powerSweep=0; powerSweepDir=1; meterFade=0;
+  bx=LAUNCH_X_FRAC*W; by=H*GROUND_Y_FRAC; bvx=0; bvy=0;
+  bounceCount=0; spin=0; trail=[]; dustParticles=[];
+  bannerAlpha=0; settleTimer=0; kickDistance=0;
+  state='angle';
+}
+
+function handleTap(e) {
+  if (e.target.closest('a') || e.target.tagName==='BUTTON') return;
+  if (state==='title') { titleScreen.classList.add('hidden'); resetToAngle(); return; }
+  if (state==='angle') { frozenAngle=angleSweep; meterFade=0; state='power'; return; }
+  if (state==='power') { frozenPower=powerSweep; launchBall(); return; }
+}
+
+titleScreen.addEventListener('pointerdown', handleTap);
+canvas.addEventListener('pointerdown', handleTap);
+playAgainBtn.addEventListener('pointerdown', e => {
+  e.stopPropagation(); winScreen.classList.add('hidden'); resetToAngle();
+});
+window.addEventListener('keydown', e => {
+  if (e.code==='Space'||e.code==='Enter') {
+    if (state==='title'){ titleScreen.classList.add('hidden'); resetToAngle(); }
+    else if (state==='angle'){ frozenAngle=angleSweep; meterFade=0; state='power'; }
+    else if (state==='power'){ frozenPower=powerSweep; launchBall(); }
+  }
+});
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
